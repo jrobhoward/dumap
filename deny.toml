@@ -43,20 +43,7 @@ unmaintained = "workspace"
 unsound = "workspace"
 # Advisories consciously accepted, each with a rationale and a link. Empty is
 # the goal; an entry here is a decision, not a snooze button.
-ignore = [
-    # Two denial-of-service advisories against quick-xml < 0.41.0, reachable
-    # only through `wayland-scanner`, which is a build-time code generator: it
-    # parses the Wayland protocol XML files shipped inside the crate itself, at
-    # compile time, on Linux only. There is no path by which dumap feeds
-    # attacker-controlled XML to it, so neither the quadratic-parse nor the
-    # memory-exhaustion advisory is reachable at runtime.
-    #
-    # Not fixable from here: the bump to 0.41 is semver-incompatible and
-    # `wayland-scanner` still requires 0.39. Remove these once winit's Wayland
-    # stack updates (tracked upstream in smithay/wayland-rs).
-    "RUSTSEC-2026-0194", # quadratic run time checking a start tag for duplicate attributes
-    "RUSTSEC-2026-0195", # unbounded namespace-declaration allocation in NsReader
-]
+ignore = []
 
 [licenses]
 # Permissive only, with two documented copyleft exceptions below. Every licence

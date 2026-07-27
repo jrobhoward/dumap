@@ -5,6 +5,36 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.1.1] - 2026-07-26
+
+### Security
+
+- Refreshed the dependency tree to clear three RustSec advisories:
+  RUSTSEC-2026-0204 (`crossbeam-epoch`, via `rayon`) and RUSTSEC-2026-0194 /
+  RUSTSEC-2026-0195 (`quick-xml`, via `wayland-scanner`). None were reachable
+  from dumap — the `crossbeam-epoch` issue is in a `fmt::Pointer` impl dumap
+  never invokes, and the `quick-xml` advisories concern build-time parsing of
+  Wayland protocol files shipped inside the crate itself — but `cargo deny
+  check` now passes against the published lock file with no ignored advisories.
+
+### Changed
+
+- Updated all dependencies to their latest versions compatible with the
+  declared 1.88.0 MSRV, including `ignore` 0.4.31, `clap` 4.6.4,
+  `libc` 0.2.189, and `quick-xml` 0.41.0.
+
+### Internal
+
+- CI now tests aarch64 Linux (`ubuntu-24.04-arm`) alongside x86_64, enforces
+  the declared 1.88.0 MSRV, checks the `--no-default-features` headless build,
+  verifies intra-doc links, and runs `cargo deny` plus a fresh-dependency
+  resolution on a weekly schedule — so an advisory published against an
+  unchanged tree surfaces on its own.
+- `-Dwarnings` is now scoped to workspace members via `cargo clippy --
+  -Dwarnings` rather than the `RUSTFLAGS` environment variable, so an upstream
+  warning in the egui/winit tree can no longer break the build.
+- Workspace switched to `resolver = "3"` for MSRV-aware dependency resolution.
+
 ## [1.1.0] - 2026-04-03
 
 ### Added
