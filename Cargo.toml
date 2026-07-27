@@ -1,5 +1,8 @@
 [workspace]
-resolver = "2"
+# Edition 2024's default. Resolver 3 is MSRV-aware: it won't select dependency
+# versions requiring a newer rustc than `rust-version` below, which is what
+# keeps the CI `fresh-deps` job from breaking the `msrv` job.
+resolver = "3"
 members = [
     "crates/dumap-core",
     "crates/dumap-layout",

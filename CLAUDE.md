@@ -18,7 +18,7 @@ dumap/
 │   ├── dumap-layout/   # Squarified treemap layout algorithm (pure geometry)
 │   ├── dumap-gui/      # Interactive egui treemap viewer
 │   └── dumap-cli/      # CLI library + binary (export, view subcommands)
-└── clippy.toml           # allow-unwrap-in-tests = true
+└── clippy.toml           # allow-unwrap-in-tests, allow-expect-in-tests
 ```
 
 ## Build Commands
@@ -42,10 +42,19 @@ cargo test -p dumap-core test_name
 # Run tests for a single crate
 cargo test -p dumap-layout
 
-# Code quality
-cargo clippy --workspace --tests
+# Code quality — these are exactly what CI runs
+cargo clippy --workspace --all-targets --all-features --locked -- -Dwarnings
 cargo fmt --all
 cargo deny check            # license, advisory, ban, source checks (run in CI)
+
+# MSRV check (CI enforces rust-version = 1.88.0)
+cargo +1.88.0 check --workspace --all-features --locked
+
+# Headless build path — `cargo install dumap --no-default-features`
+cargo clippy -p dumap --no-default-features --locked -- -Dwarnings
+
+# Docs, including intra-doc link checking
+RUSTDOCFLAGS="-Dwarnings" cargo doc --workspace --all-features --no-deps --locked
 
 # Run
 cargo run -- [/path]                                   # Interactive GUI treemap (default)
@@ -93,12 +102,17 @@ Self-contained HTML with ECharts CDN. Features: squarified treemap, `leafDepth: 
 - `unwrap_used = "warn"`
 - `expect_used = "warn"`
 - `cognitive_complexity = "warn"`
-- CI sets `RUSTFLAGS: -Dwarnings`, so all warnings become errors in CI
+- CI passes `-Dwarnings` via `cargo clippy -- -Dwarnings`, which scopes it to
+  workspace members. Do **not** set `RUSTFLAGS: -Dwarnings` in the environment —
+  that applies to dependency compilation too, so a new stable rustc that warns
+  about anything in the egui/winit tree would red CI with no local changes.
 
 ### Testing
 - Tests in separate `*_tests.rs` files
 - Test naming: `function____condition____result` (4 underscores)
-- Test file headers: `#![allow(clippy::unwrap_used)]`, `#![allow(clippy::expect_used)]`, `#![allow(non_snake_case)]`
+- Test file headers: `#![allow(non_snake_case)]`. `unwrap`/`expect` need no
+  allow attribute — `clippy.toml` sets `allow-unwrap-in-tests` and
+  `allow-expect-in-tests`
 - `TempDir` RAII for filesystem tests
 - `rstest` for parameterized tests, `proptest` for property-based tests
 
@@ -109,9 +123,10 @@ Self-contained HTML with ECharts CDN. Features: squarified treemap, `leafDepth: 
 
 ## Definition of Done
 
-- `cargo test --workspace` passes with zero failures
-- `cargo clippy --workspace --tests` is clean (zero warnings)
+- `cargo test --workspace --all-features --locked` passes with zero failures
+- `cargo clippy --workspace --all-targets --all-features --locked -- -Dwarnings` is clean
 - `cargo fmt --all -- --check` passes
+- `cargo deny check` passes (all four sections)
 - No `.unwrap()` or `.expect()` in production code
 
 ## Important Files

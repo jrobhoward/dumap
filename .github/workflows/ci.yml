@@ -5,42 +5,45 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+  # Mondays 06:00 UTC. Two jobs below depend on this: `deny` re-queries the
+  # RustSec database against an unchanged tree (an advisory published against a
+  # dependency you haven't touched can turn CI red without a single commit),
+  # and `fresh-deps` resolves dependencies afresh.
+  schedule:
+    - cron: "0 6 * * 1"
 
 env:
   CARGO_TERM_COLOR: always
-  RUSTFLAGS: -Dwarnings
+
+# Windows runners default to pwsh; bash is present on all runners and keeps
+# every `run:` block identical across the matrix.
+defaults:
+  run:
+    shell: bash
 
 jobs:
-  check:
-    name: Check (${{ matrix.os }})
+  # Scanning is cfg-gated (`#[cfg(unix)]` / `#[cfg(not(unix))]` around metadata
+  # and symlink handling), so each OS is the only place its branch actually
+  # compiles and runs. Clippy is inside this matrix for the same reason: a lint
+  # in a cfg-gated block is invisible to a Linux-only clippy job.
+  #
+  # `ubuntu-24.04-arm` extends that to aarch64 Linux. `macos-latest` is already
+  # Apple silicon, so it covers aarch64 Darwin. The value on ARM is concrete:
+  # `dumap-layout`'s squarified geometry is float-heavy, and FMA contraction and
+  # `f32` rounding differ from x86_64 — which is exactly what the proptest
+  # invariants (areas summing, rects not overlapping) are shaped to catch.
+  test:
+    name: test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
-
-      - name: Install Linux dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libxkbcommon-dev libgtk-3-dev
-
-      - name: Build
-        run: cargo build --workspace
-
-      - name: Test
-        run: cargo test --workspace
-
-  clippy:
-    name: Clippy
-    runs-on: ubuntu-latest
+        os:
+          - ubuntu-latest
+          - ubuntu-24.04-arm
+          - macos-latest
+          - windows-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -51,16 +54,134 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      # egui/eframe links these at build time. Same package names on arm64.
       - name: Install Linux dependencies
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libxkbcommon-dev libgtk-3-dev
 
+      # `-- -Dwarnings` applies to workspace members only, not dependencies, so
+      # a warning introduced by a new stable release upstream in the egui/winit
+      # tree can't break CI. It also promotes the workspace
+      # `unwrap_used`/`expect_used`/`cognitive_complexity` lints to errors.
+      #
+      # `--all-targets` covers bins and examples as well as tests; the old
+      # `--tests` left the `dumap` and `dumap-cli` binaries unlinted.
       - name: Clippy
-        run: cargo clippy --workspace --tests
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -Dwarnings
 
-  fmt:
-    name: Formatting
+      - name: Test
+        run: cargo test --workspace --all-features --locked
+
+      # `cargo install dumap --no-default-features` is a documented install path
+      # (README.md), and it drops eframe/egui entirely — the one configuration
+      # where a stray GUI import in dumap-cli breaks the build. Nothing else
+      # here exercises it.
+      - name: Check headless (no GUI, no eframe)
+        run: cargo clippy -p dumap --no-default-features --locked -- -Dwarnings
+
+  # Guards `rust-version = "1.88.0"`, which was previously declared and never
+  # verified. Matrixed because an MSRV violation can sit in a cfg-gated branch
+  # that only compiles on its own OS.
+  msrv:
+    name: msrv 1.88.0 (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@1.88.0
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: msrv
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libgtk-3-dev
+
+      - name: Check
+        run: cargo check --workspace --all-features --locked
+
+  # Every other job runs `--locked`, which is what makes CI reproducible — and
+  # also means nothing ever tests against newer dependencies. This job closes
+  # that blind spot: it updates the lock file in the runner (never committed)
+  # and runs the suite against whatever resolves today. It is how a
+  # semver-compatible upstream release that breaks us gets found on a Monday
+  # rather than by a contributor mid-task.
+  #
+  # Scheduled/manual only, so it can never block a PR — a failure here is a
+  # notification, not a gate. Deliberately uncached: restoring a `target` built
+  # against the old lock file would undercut the point of resolving fresh.
+  fresh-deps:
+    name: fresh deps (${{ matrix.os }})
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libgtk-3-dev
+
+      # `resolver = "3"` makes this MSRV-aware, so it won't pull dependencies
+      # requiring a newer rustc than `rust-version = "1.88.0"` — an update that
+      # passes here shouldn't break the msrv job.
+      - name: Update dependencies
+        run: cargo update
+
+      - name: Show what moved
+        run: git --no-pager diff --stat -- Cargo.lock
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --all-features -- -Dwarnings
+
+      - name: Test
+        run: cargo test --workspace --all-features
+
+  # Supply-chain policy, enforced against the committed lock file: RustSec
+  # advisories, and a licence allow-list (see `deny.toml`, which carries the
+  # rationale for each knob).
+  #
+  # Runs on every event including the weekly schedule, because two different
+  # failure modes matter: a PR that *adds* a vulnerable or copyleft dependency
+  # should be blocked at review time, and the schedule catches an advisory
+  # published against a dependency that hasn't changed.
+  #
+  # Linux-only: the licence and advisory graph is platform-independent, and
+  # `deny.toml` pins the five target triples explicitly so the result doesn't
+  # depend on which runner evaluates it. One `check` covers all four sections
+  # (advisories, bans, licences, sources).
+  deny:
+    name: cargo-deny (advisories + licences)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+
+  lint:
+    name: fmt + docs
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -70,26 +191,18 @@ jobs:
         with:
           components: rustfmt
 
-      - name: Check formatting
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libgtk-3-dev
+
+      - name: Format
         run: cargo fmt --all -- --check
 
-  deny:
-    name: Cargo Deny
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install cargo-deny
-        uses: taiki-e/install-action@cargo-deny
-
-      - name: Check advisories
-        run: cargo deny check advisories
-
-      - name: Check licenses
-        run: cargo deny check licenses
-
-      - name: Check bans
-        run: cargo deny check bans
-
-      - name: Check sources
-        run: cargo deny check sources
+      # Catches broken intra-doc links, which `cargo build` does not.
+      - name: Docs
+        env:
+          RUSTDOCFLAGS: -Dwarnings
+        run: cargo doc --workspace --all-features --no-deps --locked

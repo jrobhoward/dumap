@@ -1,85 +1,141 @@
-# cargo-deny configuration
-# https://embarkstudios.github.io/cargo-deny/
+# cargo-deny configuration — https://embarkstudios.github.io/cargo-deny/
+#
+# Two questions this file answers, checked in CI (`cargo deny check`):
+#
+#   1. Does anything in the dependency graph have a security advisory?
+#   2. Is every dependency under a licence we can ship under?
+#
+# dumap is dual-licensed MIT OR Apache-2.0, and `dumap-core` / `dumap-layout`
+# are published as libraries — so a copyleft dependency arriving transitively
+# would be a licensing problem for downstream users, not just for this repo.
+# The allow-list below is the enforcement: anything not on it fails, which is
+# how GPL/LGPL/AGPL/CDDL are excluded — by omission rather than by an explicit
+# deny-list that would need updating every time a new copyleft licence appears.
+
+[graph]
+# The platforms dumap supports. Without this, cargo-deny evaluates every target
+# in the graph and reports on crates that can never be built here — e.g.
+# `r-efi` (a UEFI-only dependency of `getrandom`) whose licence expression
+# includes an LGPL-2.1-or-later branch it never needs to exercise, and eframe's
+# wasm32 (`wasm-bindgen`, `web-sys`) and Android (`ndk`, `jni`) trees.
+targets = [
+    { triple = "x86_64-unknown-linux-gnu" },
+    { triple = "aarch64-unknown-linux-gnu" },
+    { triple = "x86_64-apple-darwin" },
+    { triple = "aarch64-apple-darwin" },
+    { triple = "x86_64-pc-windows-msvc" },
+]
+# The `gui` feature is on by default, but pinning this means a future
+# non-default feature can't quietly introduce an unchecked subgraph.
+all-features = true
 
 [advisories]
-# The path where the advisory database is cloned/fetched into
 db-path = "~/.cargo/advisory-db"
-# The url(s) of the advisory databases to use
 db-urls = ["https://github.com/rustsec/advisory-db"]
-# The lint level for crates that have been yanked from their source registry
+# Vulnerabilities always fail. These are policy choices:
+#   - yanked: a yanked crate in a committed lock file is a supply-chain smell
+#     worth fixing deliberately, and `--locked` means it can't self-heal.
+#   - unmaintained: limited to direct workspace dependencies. Judging a
+#     transitive crate unmaintained is upstream's call to make, not ours, and
+#     failing CI over it would mean blocking on someone else's release.
 yanked = "deny"
-# Scope of unmaintained advisories (all, workspace, transitive, none)
-unmaintained = "none"
-# Scope of unsound advisories (all, workspace, transitive, none)
+unmaintained = "workspace"
 unsound = "workspace"
-# Advisory IDs to ignore
-ignore = []
+# Advisories consciously accepted, each with a rationale and a link. Empty is
+# the goal; an entry here is a decision, not a snooze button.
+ignore = [
+    # Two denial-of-service advisories against quick-xml < 0.41.0, reachable
+    # only through `wayland-scanner`, which is a build-time code generator: it
+    # parses the Wayland protocol XML files shipped inside the crate itself, at
+    # compile time, on Linux only. There is no path by which dumap feeds
+    # attacker-controlled XML to it, so neither the quadratic-parse nor the
+    # memory-exhaustion advisory is reachable at runtime.
+    #
+    # Not fixable from here: the bump to 0.41 is semver-incompatible and
+    # `wayland-scanner` still requires 0.39. Remove these once winit's Wayland
+    # stack updates (tracked upstream in smithay/wayland-rs).
+    "RUSTSEC-2026-0194", # quadratic run time checking a start tag for duplicate attributes
+    "RUSTSEC-2026-0195", # unbounded namespace-declaration allocation in NsReader
+]
 
 [licenses]
-# List of explicitly allowed licenses
-# SPDX 2.3 license identifiers: https://spdx.org/licenses/
+# Permissive only, with two documented copyleft exceptions below. Every licence
+# here has been checked against what dumap ships.
+#
+# Deliberately absent, and the reason this is an allow-list:
+#   - LGPL-*         copyleft with linking obligations
+#   - GPL-*, AGPL-*  strong copyleft
+#   - CDDL-*, EPL-*, SSPL-*, BUSL-*
+#
+# If a dependency needs one of these, that is a decision to take explicitly
+# (in a PR that edits this list and says why), not something to discover after
+# publishing.
 allow = [
-    "ISC",
     "MIT",
     "Apache-2.0",
     "Apache-2.0 WITH LLVM-exception",
-    "BSD-3-Clause",  # Permissive, commonly used by crypto crates
-    "BSL-1.0",  # Boost Software License, OSI approved, used by clipboard-win
-    "Unlicense",  # Permissive, essentially public domain
-    "Zlib",  # Permissive, OSI approved, used by compression libraries
-    "MPL-2.0",  # Mozilla Public License 2.0, OSI approved, used by dirs crate
-    "Unicode-3.0",  # Unicode License v3, OSI approved, used by ICU crates
-    "OFL-1.1",  # SIL Open Font License, OSI approved, used by bundled fonts
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unlicense",
+    "0BSD",
+    "BSL-1.0",
+    # Required by the ICU crates (via `url`/`idna`) and `unicode-ident`, whose
+    # expression is `(MIT OR Apache-2.0) AND Unicode-3.0` — the AND makes this
+    # mandatory rather than one of several options. A permissive data licence.
+    "Unicode-3.0",
+    # File-level (weak) copyleft, and the one copyleft licence most often waved
+    # through — so it is called out rather than buried. Sole user is
+    # `option-ext`, reached transitively via `dirs` -> `dirs-sys`, used only to
+    # resolve the default home directory. Obligations attach per-file to
+    # `option-ext` itself, which dumap links unmodified; nothing propagates to
+    # dumap's own source or to downstream users of `dumap-core`. Revisit if
+    # `dirs` is ever dropped.
+    "MPL-2.0",
+    # Bundled default fonts in `epaint_default_fonts` (egui's `default_fonts`
+    # feature). Font licences, not code licences: they permit redistribution of
+    # the font files and impose nothing on the program that renders with them.
+    "OFL-1.1",
 ]
 exceptions = [
-    { allow = ["Unicode-3.0"], crate = "unicode-ident" },
+    # The other half of `epaint_default_fonts`, whose expression is
+    # `(MIT OR Apache-2.0) AND OFL-1.1 AND Ubuntu-font-1.0`. Scoped to this one
+    # crate rather than allowed graph-wide, since the Ubuntu font licence has
+    # redistribution conditions worth keeping visible and narrow.
     { allow = ["Ubuntu-font-1.0"], crate = "epaint_default_fonts" },
 ]
-# The confidence threshold for license detection (0.0 - 1.0)
-confidence-threshold = 0.8
-
-# Clarify licenses for crates with ambiguous or missing metadata
-# [[licenses.clarify]]
-# crate = "ring"
-# expression = "MIT AND ISC AND OpenSSL"
-# license-files = [
-#     { path = "LICENSE", hash = 0xbd0eed23 }
-# ]
+# The default (0.8) accepts a fuzzy text match against a known licence. These
+# are legal terms; require a near-exact match instead.
+confidence-threshold = 0.93
+# Several entries above (BSD-2-Clause, 0BSD, ISC) aren't in the graph today.
+# They are pre-approved rather than reactive: each is unambiguously permissive,
+# so a routine dependency addition shouldn't red CI and prompt a rushed edit to
+# a licensing policy. Without this, cargo-deny warns about each unused entry.
+unused-allowed-license = "allow"
 
 [licenses.private]
 ignore = false
 registries = []
 
 [bans]
-# Lint level for when multiple versions of the same crate are detected
+# Warn, not deny: the egui/winit graph routinely carries two versions of a
+# low-level crate mid-migration (today: `bitflags` 1+2, `rustix` 0.38+1.1,
+# `thiserror` 1+2, four `windows-sys`). That is upstream timing, not something
+# to fail a security check over — but it is worth seeing in the log.
 multiple-versions = "warn"
-# Lint level for when a crate version requirement is `*`
-wildcards = "allow"
-# The graph highlighting used when creating dotgraphs for crates with multiple versions
+wildcards = "deny"
 highlight = "all"
-# List of crates that are allowed to have multiple versions
 allow = []
-# List of explicitly disallowed crates
+# Nothing is banned outright today. This is the place for "never link X".
 deny = []
-# Certain crates/versions that should be skipped when doing duplicate detection
 skip = []
-# Similarly named crates that should be treated as different for duplicate detection
 skip-tree = []
 
 [sources]
-# Lint level for what to happen when a crate from a crate registry that is not in the allow list is encountered
+# Everything must come from crates.io. A git or alternate-registry dependency
+# sneaking in is exactly the supply-chain change this check should surface.
 unknown-registry = "deny"
-# Lint level for what to happen when a crate from a git repository that is not in the allow list is encountered
 unknown-git = "deny"
-# List of URLs for allowed crate registries. Defaults to the crates.io index
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-# List of URLs for allowed git repositories
 allow-git = []
-
-[sources.allow-org]
-# GitHub organizations to allow git sources from
-# github = [""]
-# GitLab organizations to allow git sources from
-# gitlab = [""]
-# Bitbucket organizations to allow git sources from
-# bitbucket = [""]
