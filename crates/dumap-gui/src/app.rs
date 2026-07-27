@@ -314,7 +314,7 @@ impl DumapApp {
             painter.rect_filled(egui_rect, CornerRadius::ZERO, fill);
 
             // Border
-            let border_width = if is_dir { 1.5 } else { 0.5 };
+            let border_width: f32 = if is_dir { 1.5 } else { 0.5 };
             let border_color = Color32::from_rgba_premultiplied(20, 20, 30, 200);
             painter.rect_stroke(
                 egui_rect,
