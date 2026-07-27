@@ -1,5 +1,3 @@
-#![allow(clippy::unwrap_used)]
-#![allow(clippy::expect_used)]
 #![allow(non_snake_case)]
 
 use super::NavigationModel;
