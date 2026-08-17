@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Security
+
+- Refreshed the lock file to clear RUSTSEC-2026-0257 (`webbrowser` argument
+  injection via the Unix `BROWSER` environment-variable template), pulling
+  `webbrowser` 1.2.1 up to 1.2.4. Not reachable from dumap — `webbrowser` is
+  an indirect dependency of `egui-winit`, and dumap's own `--open` flag uses
+  the `open` crate, which is unaffected. Since the fixed release is
+  semver-compatible with what `egui-winit` requires, `cargo install dumap`
+  already resolved to a patched version; this only affects `--locked` builds
+  and `cargo deny check`, which now passes with no ignored advisories.
+
 ## [1.1.1] - 2026-07-26
 
 ### Security
