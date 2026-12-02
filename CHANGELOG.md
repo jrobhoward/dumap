@@ -7,21 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- `dirs` 6 to 7 (`dumap-cli`) and `rstest` 0.26 to 0.29 (tests only).
+- `dumap-core` no longer depends on `rayon`, which it never used, and needs
+  `serde_json` only for its tests. Cargo 1.100 reported both as unused.
+- Removed `homepage` and `readme` from `[workspace.package]`. No crate
+  inherited them, so Cargo 1.100 warned; each crate still sets its own
+  `readme`, and `homepage` only repeated `repository`.
+
+## [1.1.1] - 2026-12-01
+
 ### Security
 
+- Refreshed the lock file to clear RUSTSEC-2026-0592 (stack overflow in
+  `url`'s `Url::origin()` on nested `blob:` URLs), pulling `url` 2.5.8 up to
+  2.5.9, and to replace the yanked `clipboard-win` 5.4.1 and `pin-project-lite` 0.2.18
+  with 5.4.3 and 0.2.19. Not
+  reachable from dumap: `url` arrives only through `webbrowser` (via
+  `egui-winit`), and dumap never parses or calls `Url::origin()` on a URL. The fixed
+  releases are semver-compatible, so `cargo install dumap` already resolved to
+  them; this release matters for `cargo install --locked`, which uses the
+  published lock file.
 - Refreshed the lock file to clear RUSTSEC-2026-0257 (`webbrowser` argument
   injection via the Unix `BROWSER` environment-variable template), pulling
   `webbrowser` 1.2.1 up to 1.2.4. Not reachable from dumap — `webbrowser` is
   an indirect dependency of `egui-winit`, and dumap's own `--open` flag uses
-  the `open` crate, which is unaffected. Since the fixed release is
-  semver-compatible with what `egui-winit` requires, `cargo install dumap`
-  already resolved to a patched version; this only affects `--locked` builds
-  and `cargo deny check`, which now passes with no ignored advisories.
-
-## [1.1.1] - 2026-07-26
-
-### Security
-
+  the `open` crate, which is unaffected.
 - Refreshed the dependency tree to clear three RustSec advisories:
   RUSTSEC-2026-0204 (`crossbeam-epoch`, via `rayon`) and RUSTSEC-2026-0194 /
   RUSTSEC-2026-0195 (`quick-xml`, via `wayland-scanner`). None were reachable
