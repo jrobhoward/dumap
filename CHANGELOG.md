@@ -7,16 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Changed
-
-- `dirs` 6 to 7 (`dumap-cli`) and `rstest` 0.26 to 0.29 (tests only).
-- `dumap-core` no longer depends on `rayon`, which it never used, and needs
-  `serde_json` only for its tests. Cargo 1.100 reported both as unused.
-- Removed `homepage` and `readme` from `[workspace.package]`. No crate
-  inherited them, so Cargo 1.100 warned; each crate still sets its own
-  `readme`, and `homepage` only repeated `repository`.
-
-## [1.1.1] - 2026-12-01
+## [1.1.1] - 2026-12-02
 
 ### Security
 
@@ -47,6 +38,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Updated all dependencies to their latest versions compatible with the
   declared 1.88.0 MSRV, including `ignore` 0.4.31, `clap` 4.6.4,
   `libc` 0.2.189, and `quick-xml` 0.41.0.
+- `dirs` 6 to 7 (`dumap-cli`) and `rstest` 0.26 to 0.29 (tests only).
+- `dumap-core` no longer depends on `rayon`, which it never used, and needs
+  `serde_json` only for its tests. Cargo 1.100 reported both as unused.
 
 ### Internal
 
@@ -59,6 +53,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   -Dwarnings` rather than the `RUSTFLAGS` environment variable, so an upstream
   warning in the egui/winit tree can no longer break the build.
 - Workspace switched to `resolver = "3"` for MSRV-aware dependency resolution.
+- Removed `homepage` and `readme` from `[workspace.package]`. No crate
+  inherited them, so Cargo 1.100 warned; each crate still sets its own
+  `readme`, and `homepage` only repeated `repository`.
 
 ## [1.1.0] - 2026-04-03
 
