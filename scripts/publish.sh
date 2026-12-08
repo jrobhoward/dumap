@@ -8,16 +8,22 @@
 #
 # Before running it:
 #   - Commit the release (the workspace version in Cargo.toml and the
-#     internal crates' version requirements, its CHANGELOG.md entry) and
-#     run it from that commit; cargo refuses uncommitted changes.
-#   - Log in with `cargo login`, using a crates.io token with the
-#     publish-update scope for the dumap crates.
+#     internal crates' version requirements, its CHANGELOG.md entry) and run
+#     it from that commit; cargo refuses uncommitted changes.
+#   - Log in with `cargo login`, using a crates.io token restricted to
+#     dumap*, with the publish-new scope for a crate's first release and
+#     publish-update after that.
 #
 # A crate whose version is already on crates.io is skipped, so after a
-# failure, fix the cause and run the script again. The rest go to one
-# `cargo publish -p … -p …`, which orders them by dependency, verifies each
-# against the others' packages, and waits for each to reach the index before
-# the next (cargo 1.90 or later).
+# failure, fix the cause and run the script again. The rest go to one `cargo
+# publish -p … -p …`, which orders them by dependency, verifies each against
+# the others' packages, and waits for each to reach the index before the
+# next (cargo 1.90 or later).
+#
+# crates.io limits how fast one account publishes: about five new crates at
+# once, then one every ten minutes. When a first release meets that limit,
+# cargo stops with "You have published too many new crates"; wait for the
+# time it gives and run the script again.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -56,7 +62,8 @@ on_crates_io() {
 
 version=$(version_of "${CRATES[0]}")
 
-if ! grep -q "^## \[$version\]" CHANGELOG.md; then
+# `## [1.2.3]` or `## 1.2.3`, optionally followed by a date.
+if ! grep -Eq "^## \[?${version//./\\.}\]?( |$)" CHANGELOG.md; then
     echo "CHANGELOG.md has no '## [$version]' entry; add it before publishing." >&2
     exit 1
 fi
@@ -64,6 +71,10 @@ fi
 args=()
 for crate in "${CRATES[@]}"; do
     v=$(version_of "$crate")
+    if [ "$v" != "$version" ]; then
+        echo "$crate is at $v, not $version; release them together." >&2
+        exit 1
+    fi
     if on_crates_io "$crate" "$v"; then
         echo "skip: $crate $v is already on crates.io"
     else
@@ -78,14 +89,23 @@ fi
 
 if $dry_run; then
     cargo publish --dry-run "${args[@]}"
-else
-    cargo publish "${args[@]}"
+    echo "Dry run passed for ${CRATES[*]} $version; nothing was uploaded."
+    exit 0
 fi
 
-if $dry_run; then
-    echo "Dry run passed for ${CRATES[*]} $version; nothing was uploaded."
+if ! cargo publish "${args[@]}"; then
+    echo >&2
+    echo "Publishing stopped. Crates uploaded so far stay published; fix the" >&2
+    echo "cause (or wait out a rate limit) and run $0 again." >&2
+    exit 1
+fi
+
+echo
+echo "Published ${CRATES[*]} $version."
+if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+    echo "Tag v$version already exists; push it if it is not on GitHub yet:"
+    echo "    git push origin v$version"
 else
-    echo
-    echo "Published ${CRATES[*]} $version. Tag the release:"
+    echo "Tag the release:"
     echo "    git tag v$version && git push origin v$version"
 fi
