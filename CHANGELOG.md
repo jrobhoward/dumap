@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-11
+
+### Security
+
+- Refreshed the lock file to clear RUSTSEC-2026-0649, RUSTSEC-2026-0650 and
+  RUSTSEC-2026-0659, pulling `serde_json` 1.0.154 up to 1.0.157. Not
+  reachable from dumap: it only writes JSON (the HTML report's tree) and
+  never parses any. The fixed releases are semver-compatible, so `cargo
+  install dumap` already resolved to them; this release matters for `cargo
+  install --locked`, which uses the published lock file.
+- Replaced the yanked `serde` 1.0.229 and `owned_ttf_parser` 0.25.1 with
+  1.0.230 and 0.25.3, and `ab_glyph` 0.2.32, which does not build with
+  `owned_ttf_parser` 0.25.3, with 0.2.33.
+
 ## [1.1.1] - 2026-12-02
 
 ### Security
