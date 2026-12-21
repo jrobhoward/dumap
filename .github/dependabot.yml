@@ -1,0 +1,20 @@
+# Monthly dependency updates, as pull requests that CI checks.
+# Cargo: minor and patch updates are grouped into one pull request; each major
+# update gets its own. GitHub Actions: every update in one pull request.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directories: ["/"]
+    schedule:
+      interval: monthly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directories: ["/"]
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
