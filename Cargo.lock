@@ -650,14 +650,14 @@ checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 
 [[package]]
 name = "dumap"
-version = "1.1.2"
+version = "1.1.3"
 dependencies = [
  "dumap-cli",
 ]
 
 [[package]]
 name = "dumap-cli"
-version = "1.1.2"
+version = "1.1.3"
 dependencies = [
  "clap",
  "dirs",
@@ -674,7 +674,7 @@ dependencies = [
 
 [[package]]
 name = "dumap-core"
-version = "1.1.2"
+version = "1.1.3"
 dependencies = [
  "ignore",
  "parking_lot",
@@ -689,7 +689,7 @@ dependencies = [
 
 [[package]]
 name = "dumap-gui"
-version = "1.1.2"
+version = "1.1.3"
 dependencies = [
  "dumap-core",
  "dumap-layout",
@@ -701,7 +701,7 @@ dependencies = [
 
 [[package]]
 name = "dumap-layout"
-version = "1.1.2"
+version = "1.1.3"
 dependencies = [
  "dumap-core",
  "proptest",

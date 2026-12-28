@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.3] - 2026-12-27
+
+### Fixed
+
+- Scans no longer skip files matched by `.gitignore`, `.ignore`,
+  `.git/info/exclude` or the global gitignore. Build output such as
+  `target/` and `node_modules/` was missing from reports, so totals could be
+  far too low. Expect larger totals and longer scans.
+
+### Changed
+
+- Refreshed the lock file to the latest compatible dependency versions.
+
+### Internal
+
+- CI uses `actions/checkout` v7 (was v4).
+
 ## [1.1.2] - 2026-12-11
 
 ### Security

@@ -18,3 +18,8 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+    ignore:
+      # The msrv job in ci.yml pins this action to `rust-version`, and
+      # Dependabot takes that pin for an outdated action. Change it by hand,
+      # together with `rust-version`. The other jobs use @stable.
+      - dependency-name: dtolnay/rust-toolchain

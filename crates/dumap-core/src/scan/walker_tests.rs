@@ -191,3 +191,37 @@ fn scan_directory____path_join____does_not_duplicate_root_component() {
 
     check_paths(&tree, tree.root(), &scan_root);
 }
+
+/// dumap measures disk usage, so ignore rules must never hide files from it.
+#[rstest::rstest]
+#[case::gitignore(".gitignore")]
+#[case::dot_ignore(".ignore")]
+#[case::git_info_exclude(".git/info/exclude")]
+fn scan_directory____ignore_rules_present____counts_ignored_files(
+    #[case] ignore_file: &str,
+    #[values(true, false)] include_hidden: bool,
+) {
+    let rules = "target/\nbig.bin\n";
+    let dir = TempDir::new().unwrap();
+    fs::create_dir_all(dir.path().join(".git/info")).unwrap();
+    fs::create_dir(dir.path().join("target")).unwrap();
+    fs::write(dir.path().join(ignore_file), rules).unwrap();
+    fs::write(dir.path().join("target/out.bin"), vec![0u8; 3000]).unwrap();
+    fs::write(dir.path().join("big.bin"), vec![0u8; 2000]).unwrap();
+
+    let config = ScanConfig {
+        root: dir.path().to_path_buf(),
+        include_hidden,
+        apparent_size: true,
+        ..Default::default()
+    };
+    let tree = scan_directory(&config, &ScanProgress::new()).unwrap();
+
+    // The ignore file itself is hidden, so it only counts with include_hidden.
+    let hidden_bytes = if include_hidden {
+        rules.len() as u64
+    } else {
+        0
+    };
+    assert_eq!(tree.total_size(), 5000 + hidden_bytes);
+}

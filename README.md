@@ -72,7 +72,7 @@ Scans the directory and writes a self-contained HTML treemap. The `--open` flag 
 | Option | Description |
 |--------|-------------|
 | `[PATH]` | Directory to scan. Defaults to your home directory if omitted. |
-| `--exclude-hidden` | Exclude hidden files and directories from the scan. By default, all files are included -- hidden directories like `.git/`, `.cache/`, and `.config/` are scanned along with everything else. |
+| `--exclude-hidden` | Exclude hidden files and directories from the scan. By default, all files are included -- hidden directories like `.git/`, `.cache/`, and `.config/` are scanned along with everything else. Files matched by `.gitignore` are always counted. |
 | `--apparent-size` | Report logical file sizes instead of actual disk usage. By default, dumap uses disk usage (block-allocated size on Unix), which reflects how much space files actually consume on disk. Apparent size is the byte count written to the file, which can be smaller (sparse files) or simply different due to filesystem block alignment. |
 
 #### `export` only

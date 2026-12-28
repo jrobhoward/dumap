@@ -75,6 +75,7 @@ cargo run -- export [/path] [-o output.html] [--open]  # HTML export
 ### Scanning
 
 Uses `ignore::WalkBuilder` with:
+- `.standard_filters(false)` — never apply `.gitignore`/`.ignore` rules; must come before `.hidden()`, which it resets
 - `.follow_links(false)` — never follow symlinks
 - `.hidden(false)` — include hidden files when requested
 - `.parents(false)` — don't walk parent directories

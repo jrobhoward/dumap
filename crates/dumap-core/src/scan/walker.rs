@@ -108,6 +108,8 @@ pub fn scan_directory(config: &ScanConfig, progress: &ScanProgress) -> Result<Di
 
     let mut builder = WalkBuilder::new(&root_canonical);
     builder
+        // Count gitignored files too. Must precede `hidden()`, which it resets.
+        .standard_filters(false)
         .hidden(!config.include_hidden)
         .follow_links(config.follow_links)
         .parents(false);
